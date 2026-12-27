@@ -63,6 +63,16 @@ curl -X POST http://127.0.0.1:8001/ask \
 
 `/health` is public.
 
+## Rate limiting
+
+`/ask` allows 10 requests per minute and 300 per day by default. Over the limit,
+the API returns `429` with a `Retry-After` header. Change the limits in `.env`:
+
+```
+RATE_LIMIT_PER_MINUTE=10
+RATE_LIMIT_PER_DAY=300
+```
+
 ## Run the tests
 
 ```bash

@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from assistant import answer, AssistantUnavailable
 from db import init_db, save_question, get_history
+from ratelimit import RateLimiter
 
 logger = logging.getLogger("faq")
 
@@ -22,6 +23,19 @@ def require_api_key(key: str | None = Security(api_key_header)):
     ):
         raise HTTPException(status_code=401, detail="Invalid or missing API key.")
 
+limiter_minute = RateLimiter(int(os.environ.get("RATE_LIMIT_PER_MINUTE", "10")), 60)
+limiter_day = RateLimiter(int(os.environ.get("RATE_LIMIT_PER_DAY", "300")), 86400)
+
+
+def rate_limit(key: str | None = Security(api_key_header)):
+    for limiter in (limiter_minute, limiter_day):
+        wait = limiter.check(key or "anonymous")
+        if wait:
+            raise HTTPException(
+                status_code=429,
+                detail="Too many requests. Please slow down.",
+                headers={"Retry-After": str(wait)},
+            )
 
 @asynccontextmanager
 async def lifespan(app):
@@ -48,7 +62,11 @@ def health():
     return {"status": "ok"}
 
 
-@app.post("/ask", response_model=Answer, dependencies=[Depends(require_api_key)])
+@app.post(
+    "/ask",
+    response_model=Answer,
+    dependencies=[Depends(require_api_key), Depends(rate_limit)],
+)
 def ask_question(body: Question):
     try:
         reply = answer(body.question)
