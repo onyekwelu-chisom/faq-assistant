@@ -5,7 +5,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY assistant.py main.py faq.txt ./
+COPY assistant.py db.py main.py faq.txt ./
 
 EXPOSE 8000
 
