@@ -3,7 +3,8 @@ from fastapi.testclient import TestClient
 import main
 from assistant import AssistantUnavailable
 
-client = TestClient(main.app)
+client = TestClient(main.app, headers={"X-API-Key": "test-key"})
+anonymous = TestClient(main.app)
 
 
 def test_health():
@@ -75,3 +76,25 @@ def test_ask_still_answers_when_saving_fails(monkeypatch):
     response = client.post("/ask", json={"question": "How much is the fee?"})
     assert response.status_code == 200
     assert response.json() == {"answer": "500,000 HUF"}
+    
+
+def test_ask_requires_api_key():
+    response = anonymous.post("/ask", json={"question": "Hello?"})
+    assert response.status_code == 401
+
+
+def test_ask_rejects_wrong_api_key():
+    response = anonymous.post(
+        "/ask", json={"question": "Hello?"}, headers={"X-API-Key": "wrong"}
+    )
+    assert response.status_code == 401
+
+
+def test_history_requires_api_key():
+    response = anonymous.get("/history")
+    assert response.status_code == 401
+
+
+def test_health_is_public():
+    response = anonymous.get("/health")
+    assert response.status_code == 200

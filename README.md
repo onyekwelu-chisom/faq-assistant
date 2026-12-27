@@ -50,6 +50,19 @@ Response:
 {"answer": "The reservation fee is 500,000 HUF, and it is deducted from the final price!"}
 ```
 
+## Authentication
+
+`/ask` and `/history` require an `X-API-Key` header. Set `API_KEY` in your `.env`:
+
+```bash
+curl -X POST http://127.0.0.1:8001/ask \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: your_key" \
+  -d '{"question": "How much is the reservation fee?"}'
+```
+
+`/health` is public.
+
 ## Run the tests
 
 ```bash

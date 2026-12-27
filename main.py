@@ -1,13 +1,26 @@
 import logging
+import os
+import secrets
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Security
+from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, Field
 
 from assistant import answer, AssistantUnavailable
 from db import init_db, save_question, get_history
 
 logger = logging.getLogger("faq")
+
+api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+
+
+def require_api_key(key: str | None = Security(api_key_header)):
+    expected = os.environ.get("API_KEY", "")
+    if not expected or not key or not secrets.compare_digest(
+        key.encode(), expected.encode()
+    ):
+        raise HTTPException(status_code=401, detail="Invalid or missing API key.")
 
 
 @asynccontextmanager
@@ -35,7 +48,7 @@ def health():
     return {"status": "ok"}
 
 
-@app.post("/ask", response_model=Answer)
+@app.post("/ask", response_model=Answer, dependencies=[Depends(require_api_key)])
 def ask_question(body: Question):
     try:
         reply = answer(body.question)
@@ -51,7 +64,7 @@ def ask_question(body: Question):
     return Answer(answer=reply)
 
 
-@app.get("/history")
+@app.get("/history", dependencies=[Depends(require_api_key)])
 def history(limit: int = Query(10, ge=1, le=50)):
     try:
         return get_history(limit)
